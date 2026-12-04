@@ -448,3 +448,133 @@ button.avatar{cursor:pointer}
  .ob-actions .btn{width:100%}
  .ob-steps{margin-top:24px}
 }
+
+/* ===================== Feinschliff: Abstände & Ausrichtung ===================== */
+/* Kopfzeile: alle Elemente gleich hoch (40px), gleiche Rundung */
+.top-inner{gap:12px;padding-top:10px;padding-bottom:10px}
+.top-actions{gap:8px}
+.hbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;padding:0 14px;border-radius:12px;background:var(--bg2);color:var(--ink);font-size:14.5px;font-weight:600;line-height:1;white-space:nowrap;border:0;flex:none}
+.hbtn.primary{background:var(--ink);color:var(--bg)}
+.hbtn.ok{color:var(--green)}.hbtn.warn{color:var(--red)}.hbtn.busy{color:var(--muted)}
+.sync.hbtn{min-height:0}
+.avatar{width:40px;height:40px;flex:none;border:0}
+.tabs-desktop{padding:4px;gap:2px}
+.tabs-desktop button{min-height:36px;padding:0 13px}
+.tabs-desktop .dot-count{top:-3px;right:-3px}
+@media(max-width:1100px) and (min-width:900px){.hbtn:not(.primary) span{display:none}.hbtn:not(.primary){padding:0;width:40px}}
+@media(max-width:599px){
+ .hbtn{width:40px;padding:0}
+ .hbtn span{display:none}
+ .brand{gap:9px}
+ .brand .logo{width:36px;height:36px}
+ .brand strong{font-size:16.5px}
+ .brand small{max-width:44vw;font-size:12.5px}
+}
+@media(max-width:899px){.sync span{display:none}.sync{padding:0}}
+
+/* Wochen-Chips */
+.strip{flex:0 1 auto;scroll-padding-inline:16px}
+.strip button{min-height:52px;justify-content:center}
+@media(max-width:720px){
+ .strip-wrap{padding:0 0 10px}
+ .strip-wrap .nav-btn{display:none}
+ .strip{padding:2px 16px;gap:8px}
+ .strip button{min-width:104px;padding:7px 12px}
+}
+
+/* Raster-Kopf: Tagname, darunter Datum · Zeiten */
+@media(min-width:721px){
+ .tt-day{flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px 8px;flex-wrap:nowrap}
+ .tt-day .long{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .tt-day .date{font-size:12px;color:var(--muted);font-weight:500}
+ .tt-day .span{font-size:11.5px}
+ .tt-day .date::after{content:''}
+}
+.tt-label.break{gap:0;line-height:1.2;padding-top:5px;padding-bottom:5px}
+.tt-label .bl-dur{display:block}
+.s-long{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.tt-cell.entry.break{align-items:center;column-gap:6px}
+.tt-cell.entry.break .c-time{margin-left:auto}
+@media(max-width:1180px) and (min-width:721px){.tt-cell.entry.break .c-time{margin-left:0;flex-basis:100%;font-size:11px}}
+.tt-cell{padding:8px 9px}
+
+/* Hinweis-Leiste */
+.install-strip{padding:6px 6px 6px 14px;min-height:48px}
+.install-strip small{font-size:13.5px;font-weight:500;opacity:.85}
+@media(max-width:420px){.install-strip small{display:none}}
+
+/* Fenster */
+.sheet{padding:18px 20px 22px}
+.sheet-head{margin-bottom:14px}
+.sheet-head .icon-btn{margin-right:-8px}
+.detail{grid-template-columns:110px minmax(0,1fr);row-gap:10px}
+.detail dd{overflow-wrap:anywhere}
+.nw{white-space:nowrap}
+.form select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23646b7a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px}
+.form textarea{resize:vertical;min-height:84px}
+.form{row-gap:14px}
+@media(max-width:720px){
+ .sheet-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .sheet-actions:has(> :nth-child(3)) > .primary{grid-column:1/-1;order:-1}
+ .sheet-actions:has(> :only-child) {grid-template-columns:1fr}
+ .sheet-actions .btn{width:100%}
+ .detail{grid-template-columns:96px minmax(0,1fr)}
+}
+
+/* Änderungen */
+.chg-row{grid-template-columns:92px minmax(0,1fr);align-items:start}
+.chg-when small{white-space:nowrap}
+
+/* PDFs */
+.sample-name{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sample-name b{font-size:14.5px;color:var(--ink)}
+.sample-name small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sample-kw{line-height:1.1}
+.account{gap:12px 14px}
+.account>div{flex:1 1 200px}
+.account .btn{margin-left:auto}
+.doc{min-height:64px}
+.qr{align-items:center}
+@media(max-width:720px){
+ .sample{gap:12px;padding:12px 14px}
+ .sample-kw{font-size:20px;flex:none;width:64px}
+ .wide-mobile{width:100%}
+ .install-grid>.btn{width:100%}
+ .qr{max-width:none;width:100%}
+ .drop{padding:22px 18px}
+}
+
+/* Allgemein: einheitliche Abstände zwischen Abschnitten */
+.view-head{margin-bottom:18px}
+.stats{margin-bottom:18px}
+.sec-title{margin:36px 0 12px}
+.notes{padding:16px 20px 18px}
+.times-col{padding:16px 18px 12px}
+
+/* Wochen-Chips: Inhalt im Fluss statt absolut */
+.strip button{gap:2px}
+.chip-row{display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between}
+.strip button .chip-row span{font-size:12.5px}
+.now-tag,.chg{position:static}
+.now-tag{font-size:10.5px;line-height:1}
+.chg{flex:none;height:18px;min-width:18px;font-size:11px;font-weight:700;line-height:1}
+
+/* Kontokarte: Avatar + Text in einer Zeile, Knopf darunter wenn eng */
+.account{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.account>div{flex:none}
+.account-text{min-width:0}
+.account .btn{margin-left:0}
+@media(max-width:480px){.account{grid-template-columns:auto minmax(0,1fr)}.account .btn{grid-column:1/-1;justify-self:stretch}}
+
+/* Kennzahlen auf schmalen Geräten */
+@media(max-width:380px){.stats{gap:6px}.stat{padding:8px 2px}.stat span{font-size:9.5px;letter-spacing:-.01em}}
+
+/* Hinweis-Leiste: nie umbrechen */
+.install-strip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media(max-width:380px){.install-strip>svg:first-child{display:none}.install-strip{gap:4px}}
+
+/* Beispiel-Karten: KW nicht umbrechen */
+.sample-kw{white-space:nowrap}
+@media(max-width:720px){.sample-kw{width:auto;font-size:18px}}
+
+.btn svg,.hbtn svg{flex:none}

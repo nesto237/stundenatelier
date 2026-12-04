@@ -396,9 +396,9 @@ function App() {
             <SyncBadge sync={sync} onRetry={syncAll} />
             {auth.enabled && (profile && !profile.anonymous
               ? <button className="avatar" title={`${profile.name} – Konto`} aria-label="Konto" onClick={() => setAccountOpen(true)}>{profile.short || profile.name.slice(0, 2).toUpperCase()}</button>
-              : <button className="btn ghost small login-btn" onClick={logout}><LogIn size={16} /><span>Anmelden</span></button>)}
+              : <button className="hbtn" onClick={logout} aria-label="Anmelden"><LogIn size={17} /><span>Anmelden</span></button>)}
             {!auth.enabled && teacher?.short && <span className="avatar" title={teacher.name}>{teacher.short}</span>}
-            {weeks.length > 0 && <button className="btn primary small" onClick={() => fileInput.current.click()}><Upload size={16} /><span>PDF</span></button>}
+            {weeks.length > 0 && <button className="hbtn primary" onClick={() => fileInput.current.click()} aria-label="PDFs hinzufügen"><Upload size={17} /><span>PDF</span></button>}
           </div>
         </div>
         {weeks.length > 0 && <WeekStrip weeks={weeks} active={active} ctx={ctx} onPick={(k) => { setActiveKey(k); setDay(0); }} />}
@@ -408,7 +408,7 @@ function App() {
 
       <main className="main">
         {!IS_ARTIFACT && isIOS() && !isStandalone() && store.get('install-hint') !== 'no' && (
-          <div className="install-strip"><Smartphone size={18} /><span>Als App nutzen: <b>Teilen</b> → <b>Zum Home-Bildschirm</b></span><button onClick={() => setInstallOpen(true)}>Anleitung</button><button className="x" aria-label="Hinweis schließen" onClick={() => { store.set('install-hint', 'no'); setNow(new Date()); }}><X size={16} /></button></div>
+          <div className="install-strip"><Smartphone size={18} /><span><b>Als App installieren</b><small> · Teilen → Zum Home-Bildschirm</small></span><button onClick={() => setInstallOpen(true)}>Anleitung</button><button className="x" aria-label="Hinweis schließen" onClick={() => { store.set('install-hint', 'no'); setNow(new Date()); }}><X size={16} /></button></div>
         )}
         {!weeks.length ? (
           <Onboarding profile={profile} onAccount={logout} onDemo={loadDemo} onPick={() => fileInput.current.click()} onDrop={pickFiles} />
@@ -447,10 +447,10 @@ function Logo() {
 }
 
 function SyncBadge({ sync, onRetry }) {
-  if (sync.state === 'local') return <span className="sync" title="Daten liegen nur in diesem Browser"><CloudOff size={16} /><span>Lokal</span></span>;
-  if (sync.state === 'syncing') return <span className="sync busy"><RefreshCw size={16} className="spin" /><span>Sync …</span></span>;
-  if (sync.state === 'offline') return <button className="sync warn" onClick={onRetry} title={sync.message}><CloudOff size={16} /><span>Offline</span></button>;
-  return <span className="sync ok" title="In der Supabase-Datenbank gesichert"><Cloud size={16} /><span>Gesichert</span></span>;
+  if (sync.state === 'local') return <span className="sync hbtn" title="Daten liegen nur in diesem Browser"><CloudOff size={17} /><span>Lokal</span></span>;
+  if (sync.state === 'syncing') return <span className="sync hbtn busy" title="Wird gesichert"><RefreshCw size={17} className="spin" /><span>Sichern …</span></span>;
+  if (sync.state === 'offline') return <button className="sync hbtn warn" onClick={onRetry} title={sync.message} aria-label="Offline – erneut verbinden"><CloudOff size={17} /><span>Offline</span></button>;
+  return <span className="sync hbtn ok" title="In der Supabase-Datenbank gesichert"><Cloud size={17} /><span>Gesichert</span></span>;
 }
 
 function WeekStrip({ weeks, active, ctx, onPick }) {
@@ -464,9 +464,8 @@ function WeekStrip({ weeks, active, ctx, onPick }) {
         {weeks.map((w) => {
           const c = changeCount(w);
           return <button key={w.key} className={w.key === active?.key ? 'on' : ''} onClick={() => onPick(w.key)}>
-            <strong>KW {w.week}</strong><span>{fmtShort(pd(w.start))}–{fmtShort(pd(w.end))}</span>
-            {ctx?.key === w.key && ctx.isToday && <i className="now-tag">jetzt</i>}
-            {c > 0 && <b className="chg">{c}</b>}
+            <span className="chip-row"><strong>KW {w.week}</strong>{ctx?.key === w.key && ctx.isToday && <i className="now-tag">jetzt</i>}</span>
+            <span className="chip-row"><span>{fmtShort(pd(w.start))}–{fmtShort(pd(w.end))}</span>{c > 0 && <b className="chg" title={`${c} Änderungen`}>{c}</b>}</span>
           </button>;
         })}
       </div>
@@ -508,12 +507,12 @@ function WeekView({ profile, week, prev, ctx, now, onOpen, onAdd, onIcs, onPrevi
       <div className="tt-scroll">
         <div className="tt" role="table" aria-label={`Stundenplan KW ${week.week}`}>
           <div className="tt-corner" />
-          {DAYS.map((d, i) => { const date = addDays(pd(week.start), i); const span = daySpan(week, i); return <div key={d} className={`tt-day ${i === todayIdx ? 'today' : ''}`} role="columnheader"><span className="long">{d}</span><span className="short">{SHORT[i]}</span><small>{fmtShort(date)}</small><small className="span">{span ? `${span.start}–${span.end} Uhr` : 'frei'}</small></div>; })}
+          {DAYS.map((d, i) => { const date = addDays(pd(week.start), i); const span = daySpan(week, i); return <div key={d} className={`tt-day ${i === todayIdx ? 'today' : ''}`} role="columnheader"><span className="long">{d}</span><span className="short">{SHORT[i]}</span><small className="date">{fmtShort(date)}</small><small className="span">{span ? `${span.start}–${span.end}` : 'frei'}</small></div>; })}
           {week.periods.map((p, r) => {
             const live = todayIdx >= 0 && mins(p.start) <= nowMin && nowMin < mins(p.end);
             return (
               <React.Fragment key={r}>
-                <div className={`tt-label ${p.kind} ${live ? 'live' : ''}`} role="rowheader">{p.kind === 'lesson' ? <><b>{p.n}</b><small>{p.start}</small><small className="end">{p.end}</small></> : <><small className="bl-long">{p.label}</small><small className="bl-short">{breakShort(p.label)}</small><small className="bl-dur">{p.start}–{p.end} · {dur(p.start, p.end)} Min.</small></>}</div>
+                <div className={`tt-label ${p.kind} ${live ? 'live' : ''}`} role="rowheader">{p.kind === 'lesson' ? <><b>{p.n}</b><small>{p.start}</small><small className="end">{p.end}</small></> : <><small className="bl-long">{p.label}</small><small className="bl-short">{breakShort(p.label)}</small><small className="bl-dur">{p.start}–{p.end}</small><small className="bl-dur">{dur(p.start, p.end)} Min.</small></>}</div>
                 {DAYS.map((_, d) => {
                   const e = map.get(`${d}:${r}`);
                   const isLive = live && d === todayIdx;
@@ -734,9 +733,9 @@ function DocsView({ profile, onLogout, weeks, sync, onPick, onDrop, onDemo, onPr
       <h2 className="sec-title">Beispiel-PDFs zum Ausprobieren</h2>
       <p className="muted">Drei Lehrer-Wochenpläne einer erfundenen Schule (Gymnasium am Wiesengrund, Lehrkraft Herr Kop) mit Vertretungen, Ausfällen, Raumänderung, Klausur und Elternsprechtag.</p>
       <div className="samples">
-        {SAMPLES.map((s, i) => <div key={s} className="sample"><span className={`sample-kw k${i}`}>KW {49 + i}</span><span className="sample-name">{s}</span>{!IS_ARTIFACT && <a className="btn ghost small" href={`${import.meta.env.BASE_URL}beispiele/${s}`} download><Download size={15} />Laden</a>}</div>)}
+        {SAMPLES.map((s, i) => <div key={s} className="sample"><span className={`sample-kw k${i}`}>KW {49 + i}</span><span className="sample-name"><b>{['30.11.–4.12.', '7.12.–11.12.', '14.12.–18.12.'][i]}</b><small>{s}</small></span>{!IS_ARTIFACT && <a className="btn ghost small" href={`${import.meta.env.BASE_URL}beispiele/${s}`} download><Download size={15} />Laden</a>}</div>)}
       </div>
-      <button className="btn primary" onClick={onDemo}><Sparkles size={17} />Alle drei Beispiel-PDFs importieren</button>
+      <button className="btn primary wide-mobile" onClick={onDemo}><Sparkles size={17} />Alle drei Beispiel-PDFs importieren</button>
 
       <h2 className="sec-title">Speicherung</h2>
       <div className={`info-card ${sync.state}`}>
@@ -760,7 +759,7 @@ function DocsView({ profile, onLogout, weeks, sync, onPick, onDrop, onDemo, onPr
           <h2 className="sec-title">Konto</h2>
           <div className="account">
             <span className="avatar big">{profile?.short || (profile?.anonymous ? 'G' : '–')}</span>
-            <div><strong>{profile?.anonymous ? 'Gastzugang' : profile?.name || 'Offline'}</strong><small>{profile?.anonymous ? 'Anonymes Konto auf diesem Gerät' : profile?.username ? `Benutzername: ${profile.username}` : 'Nicht mit der Cloud verbunden'}</small></div>
+            <div className="account-text"><strong>{profile?.anonymous ? 'Gastzugang' : profile?.name || 'Offline'}</strong><small>{profile?.anonymous ? 'Anonymes Konto auf diesem Gerät' : profile?.username ? `Benutzername: ${profile.username}` : 'Nicht mit der Cloud verbunden'}</small></div>
             <button className="btn ghost small" onClick={onLogout}><LogOut size={15} />{profile?.anonymous || !profile ? 'Zur Anmeldung' : 'Abmelden'}</button>
           </div>
         </>
@@ -885,7 +884,7 @@ function EntrySheet({ sheet, week, onClose, onSave, onDelete, onPreview }) {
       <div className={`detail-hero c-${colorOf(e)} k-${e.kind}`}>
         <span className="c-tag soft">{KIND[e.kind].label}</span>
         <strong>{e.subject}</strong>
-        <span>{DAYS[e.day]}, {fmtShort(date)} · {periodName(p)} · {e.start}–{e.end} Uhr ({dur(e.start, e.end)} Min.)</span>
+        <span>{DAYS[e.day]}, {fmtShort(date)} · {periodName(p)} · <span className="nw">{e.start}–{e.end} Uhr</span> <span className="nw">({dur(e.start, e.end)} Min.)</span></span>
       </div>
       <dl className="detail">
         {e.className && <><dt>Klasse / Kurs</dt><dd>{e.className}</dd></>}
@@ -902,7 +901,7 @@ function EntrySheet({ sheet, week, onClose, onSave, onDelete, onPreview }) {
   );
   return (
     <Sheet title={sheet.isNew ? 'Eintrag hinzufügen' : 'Eintrag bearbeiten'} onClose={onClose}>
-      <p className="muted">{DAYS[e.day]}, {fmtShort(date)} · {p?.kind === 'lesson' ? `${p.n}. Stunde` : p?.label} · {e.start}–{e.end}</p>
+      <p className="muted">{DAYS[e.day]}, {fmtShort(date)} · {periodName(p)} · <span className="nw">{e.start}–{e.end} Uhr</span></p>
       <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (!form.subject.trim()) return; onSave(week.key, { ...form, subject: form.subject.trim(), edited: true }, !!sheet.isNew); }}>
         <label className="full">Fach / Bezeichnung<input value={form.subject} onChange={(ev) => set('subject', ev.target.value)} placeholder="z. B. Mathematik" required autoFocus /></label>
         <label>Klasse / Kurs<input value={form.className} onChange={(ev) => set('className', ev.target.value)} placeholder="z. B. 7b" /></label>
