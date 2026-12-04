@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-artifact/
+.DS_Store
+*.xcuserstate
+
+# Echte Schuldaten & alte Version bleiben nur lokal
+/*.pdf
+data/
+_alt/
+Stundenatelier-iOS/
+ocr-*.png
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
