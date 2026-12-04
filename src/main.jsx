@@ -166,6 +166,10 @@ function App() {
     try {
       const remote = await cloud.pull();
       const map = new Map(weeksRef.current.map((w) => [w.key, w]));
+      // Schon einmal synchronisiert, aber nicht mehr in der Cloud → dort gelöscht, also auch lokal entfernen
+      for (const l of [...map.values()]) {
+        if (l.syncedAt && !remote.some((r) => r.key === l.key)) { map.delete(l.key); await local.deleteWeek(l.key); }
+      }
       for (const r of remote) {
         const l = map.get(r.key);
         if (!l || (r.updatedAt || '') > (l.updatedAt || '')) { map.set(r.key, { ...r, pdfDirty: false }); await local.putWeek(map.get(r.key)); }
