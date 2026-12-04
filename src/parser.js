@@ -114,13 +114,13 @@ function parsePage(raw, pageHeight) {
   const anchors = [];
   for (const it of labels) {
     const lesson = it.s.match(/^(\d{1,2})\.?(\s*Std\.?)?$/);
-    const brk = it.s.match(/^(Pause|Hofpause|Mittag|Mittagspause|Frühstück|Frühaufsicht)/i);
+    const brk = it.s.match(/^((?:große|kleine|erste|zweite|\d\.)\s+)?(pause|hofpause|mittagspause|mittag|frühstückspause|frühstück|frühaufsicht|spätaufsicht)/i);
     if (!lesson && !brk) continue;
     const near = labels.filter((o) => o.y >= it.y - 2 && o.y <= it.y + 16).map((o) => o.s).join(' ');
     const t = (it.s + ' ' + near).match(TIME_RANGE);
     anchors.push({
       y: it.y, kind: lesson ? 'lesson' : 'break', n: lesson ? +lesson[1] : null,
-      label: lesson ? `${+lesson[1]}.` : brk[1][0].toUpperCase() + brk[1].slice(1).toLowerCase(),
+      label: lesson ? `${+lesson[1]}.` : brk[0][0].toUpperCase() + brk[0].slice(1).toLowerCase().replace(/^(\S+\s)(\S)/, (m, a, b) => a + b.toUpperCase()),
       start: t ? hhmm(t[1], t[2]) : '', end: t ? hhmm(t[3], t[4]) : '',
     });
   }
@@ -152,7 +152,7 @@ function parsePage(raw, pageHeight) {
     if (a.kind === 'break') {
       const [title, ...rest] = lines.join(' · ').split(/\s+·\s+/);
       subject = title;
-      info = { className: '', room: rest.join(' · ') };
+      info = { className: '', room: rest.map((r) => r.replace(TIME_RANGE, '').replace(/\bUhr\b/, '').trim()).filter(Boolean).join(' · ') };
     } else {
       subject = lines[0];
       const second = lines[1] || '';

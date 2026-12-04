@@ -33,7 +33,7 @@ const PALETTE = ['blue', 'violet', 'rose', 'teal', 'green', 'sand', 'amber'];
 const ABBR = {
   Mathematik: 'Ma', Physik: 'Ph', Deutsch: 'De', Englisch: 'En', Biologie: 'Bi', Chemie: 'Ch', Geschichte: 'Ge',
   Erdkunde: 'Ek', Informatik: 'If', Kunst: 'Ku', Musik: 'Mu', Sport: 'Sp', Religion: 'Re', Klassenlehrerstunde: 'KL',
-  Elternsprechtag: 'Sprechtag', Aufsicht: 'Aufsicht',
+  Elternsprechtag: 'Sprech.', Aufsicht: 'Aufsicht',
 };
 
 const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -41,6 +41,19 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const mins = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const fmtShort = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+const dur = (a, b) => mins(b) - mins(a);
+const breakShort = (l) => (/früh/i.test(l) ? 'Früh' : /mittag/i.test(l) ? 'Mittag' : 'Pause');
+const periodName = (p) => (!p ? '' : p.kind === 'lesson' ? `${p.n}. Stunde` : p.label);
+function daySpan(week, day) {
+  const es = week.entries.filter((e) => e.day === day && e.kind !== 'cancelled' && e.start && e.end);
+  if (!es.length) return null;
+  return {
+    start: es.reduce((m, e) => (e.start < m ? e.start : m), '99:99'),
+    end: es.reduce((m, e) => (e.end > m ? e.end : m), '00:00'),
+    lessons: es.filter((e) => e.kind !== 'duty').length,
+    duties: es.filter((e) => e.kind === 'duty'),
+  };
+}
 const fmtLong = (d) => `${DAYS[(d.getDay() + 6) % 7] || ''}, ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
 function rangeLabel(w) {
   const s = pd(w.start), e = pd(w.end);
@@ -237,8 +250,9 @@ function App() {
         }
         const n = found.reduce((s, w) => s + w.entries.length, 0);
         update(i, {
-          state: 'ok', weeks: found.map((w) => `KW ${w.week}`),
-          message: `${found.map((w) => `KW ${w.week}`).join(', ')} erkannt · ${n} Einträge${found.some((w) => w.existed) ? ' · ersetzt die alte Fassung' : ''}${errors.length ? ` · ${errors.length} Seite(n) übersprungen` : ''}`,
+          state: 'ok',
+          found: found.map((w) => ({ key: w.key, week: w.week, range: `${fmtShort(pd(w.start))}–${fmtShort(pd(w.end))}`, lessons: w.entries.filter((e) => e.kind !== 'duty' && e.kind !== 'cancelled').length, duties: w.entries.filter((e) => e.kind === 'duty').length, changes: changeCount(w) })),
+          message: `${n} Einträge erkannt${found.some((w) => w.existed) ? ' · ersetzt die alte Fassung' : ''}${errors.length ? ` · ${errors.length} Seite(n) übersprungen` : ''}`,
         });
       } catch (e) {
         update(i, { state: 'error', message: e.message });
@@ -380,7 +394,7 @@ function App() {
           <div className="install-strip"><Smartphone size={18} /><span>Als App nutzen: <b>Teilen</b> → <b>Zum Home-Bildschirm</b></span><button onClick={() => setInstallOpen(true)}>Anleitung</button><button className="x" aria-label="Hinweis schließen" onClick={() => { store.set('install-hint', 'no'); setNow(new Date()); }}><X size={16} /></button></div>
         )}
         {!weeks.length ? (
-          <Onboarding onDemo={loadDemo} onPick={() => fileInput.current.click()} onDrop={pickFiles} />
+          <Onboarding profile={profile} onDemo={loadDemo} onPick={() => fileInput.current.click()} onDrop={pickFiles} />
         ) : (
           <>
             {tab === 'woche' && <WeekView profile={profile} week={active} prev={prevWeek} ctx={ctx} now={now} onOpen={(e) => setSheet({ weekKey: active.key, entry: e })} onAdd={(d, r) => setSheet({ weekKey: active.key, isNew: true, entry: newEntry(active, d, r) })} onIcs={() => exportIcs(active)} onPreview={() => setPreview(active)} />}
@@ -476,12 +490,12 @@ function WeekView({ profile, week, prev, ctx, now, onOpen, onAdd, onIcs, onPrevi
       <div className="tt-scroll">
         <div className="tt" role="table" aria-label={`Stundenplan KW ${week.week}`}>
           <div className="tt-corner" />
-          {DAYS.map((d, i) => { const date = addDays(pd(week.start), i); return <div key={d} className={`tt-day ${i === todayIdx ? 'today' : ''}`} role="columnheader"><span className="long">{d}</span><span className="short">{SHORT[i]}</span><small>{fmtShort(date)}</small></div>; })}
+          {DAYS.map((d, i) => { const date = addDays(pd(week.start), i); const span = daySpan(week, i); return <div key={d} className={`tt-day ${i === todayIdx ? 'today' : ''}`} role="columnheader"><span className="long">{d}</span><span className="short">{SHORT[i]}</span><small>{fmtShort(date)}</small><small className="span">{span ? `${span.start}–${span.end} Uhr` : 'frei'}</small></div>; })}
           {week.periods.map((p, r) => {
             const live = todayIdx >= 0 && mins(p.start) <= nowMin && nowMin < mins(p.end);
             return (
               <React.Fragment key={r}>
-                <div className={`tt-label ${p.kind} ${live ? 'live' : ''}`} role="rowheader">{p.kind === 'lesson' ? <><b>{p.n}</b><small>{p.start}</small></> : <small>{p.label}</small>}</div>
+                <div className={`tt-label ${p.kind} ${live ? 'live' : ''}`} role="rowheader">{p.kind === 'lesson' ? <><b>{p.n}</b><small>{p.start}</small><small className="end">{p.end}</small></> : <><small className="bl-long">{p.label}</small><small className="bl-short">{breakShort(p.label)}</small><small className="bl-dur">{p.start}–{p.end} · {dur(p.start, p.end)} Min.</small></>}</div>
                 {DAYS.map((_, d) => {
                   const e = map.get(`${d}:${r}`);
                   const isLive = live && d === todayIdx;
@@ -493,6 +507,7 @@ function WeekView({ profile, week, prev, ctx, now, onOpen, onAdd, onIcs, onPrevi
                     <button key={d} className={`tt-cell entry c-${colorOf(e)} k-${e.kind} ${p.kind} ${isLive ? 'live' : ''}`} onClick={() => onOpen(e)}>
                       <span className="s-long">{e.subject}</span><span className="s-short">{abbr(e.subject)}</span>
                       {(e.className || e.room) && <span className="c-info">{e.className && <b>{e.className}</b>}{e.room && <span>{e.room}</span>}</span>}
+                      {e.kind === 'duty' && <span className="c-time">{e.start}–{e.end}</span>}
                       {KIND[e.kind].change && <span className="c-tag">{KIND[e.kind].label}</span>}
                       {['exam', 'event', 'trip'].includes(e.kind) && <span className="c-tag soft">{KIND[e.kind].label}</span>}
                       {(diff || e.edited) && <i className="c-dot" title={e.edited ? 'Von dir bearbeitet' : 'Anders als in der Vorwoche'} />}
@@ -509,8 +524,29 @@ function WeekView({ profile, week, prev, ctx, now, onOpen, onAdd, onIcs, onPrevi
         <span className="lg change"><i />Änderung (rot)</span>
         {prev && <span className="lg diff"><i />Neu ggü. KW {prev.week}</span>}
       </div>
+      <TimeTable week={week} />
       {week.notes?.length > 0 && <Notes notes={week.notes} />}
     </section>
+  );
+}
+
+function TimeTable({ week }) {
+  const duties = week.entries.filter((e) => e.kind === 'duty').sort((a, b) => a.day - b.day || a.row - b.row);
+  return (
+    <div className="times">
+      <div className="times-col">
+        <h3>Klingelzeiten</h3>
+        <ol className="bells">
+          {week.periods.map((p, i) => <li key={i} className={p.kind}><span className="t-name">{periodName(p)}</span><span className="t-time">{p.start}–{p.end}</span><span className="t-dur">{dur(p.start, p.end)} Min.</span></li>)}
+        </ol>
+      </div>
+      <div className="times-col">
+        <h3>Deine Aufsichten</h3>
+        {duties.length ? <ul className="t-list">{duties.map((e) => <li key={e.id}><b>{DAYS[e.day]}</b><span>{e.start}–{e.end} Uhr · {periodName(week.periods[e.row])}</span><small>{e.room || 'Ort offen'}</small></li>)}</ul> : <p className="muted">Diese Woche keine Aufsichten.</p>}
+        <h3>Deine Arbeitszeiten</h3>
+        <ul className="t-list">{DAYS.map((d, i) => { const sp = daySpan(week, i); return <li key={d}><b>{d}</b><span>{sp ? `${sp.start}–${sp.end} Uhr` : 'unterrichtsfrei'}</span><small>{sp ? `${sp.lessons} ${sp.lessons === 1 ? 'Stunde' : 'Stunden'}${sp.duties.length ? ` · ${sp.duties.length} Aufsicht` : ''}` : ''}</small></li>; })}</ul>
+      </div>
+    </div>
   );
 }
 
@@ -541,6 +577,7 @@ function TodayView({ profile, week, weeks, day, setDay, ctx, now, onOpen }) {
  <div>
           {profile?.name && <p className="greet">{greeting(now)}, {profile.name}</p>}
           <h1>{isToday ? 'Heute' : ctx?.upcoming && ctx.key === week.key && day === 0 ? 'Nächster Schultag' : DAYS[day]}<span className="sub">{fmtLong(date)} · KW {week.week}</span></h1>
+          {(() => { const sp = daySpan(week, day); return sp ? <p className="day-span"><Clock3 size={16} />Schultag {sp.start}–{sp.end} Uhr · {sp.lessons} {sp.lessons === 1 ? 'Stunde' : 'Stunden'}{sp.duties.map((d) => ` · Aufsicht ${d.start}–${d.end} (${d.room})`).join('')}</p> : null; })()}
         </div>
       </div>
       <div className="day-pills" role="tablist">
@@ -560,7 +597,7 @@ function TodayView({ profile, week, weeks, day, setDay, ctx, now, onOpen }) {
       {!blocks.length ? <div className="empty-card"><Sun size={26} /><strong>Keine Termine an diesem Tag</strong><p>Für {DAYS[day]} steht in dieser PDF nichts im Plan.</p></div> : (
         <ol className="agenda">
           {blocks.map((b, i) => {
-            if (b.type === 'break') return <li key={i} className="ag-break"><span className="ag-time">{b.start}</span><span>{b.p.label}</span></li>;
+            if (b.type === 'break') return <li key={i} className="ag-break"><span className="ag-time">{b.start}</span><span>{b.p.label} · {dur(b.start, b.end)} Min. bis {b.end}</span></li>;
             if (b.type === 'free') return <li key={i} className="ag-free"><span className="ag-time">{b.start}</span><span>{b.periods.length > 1 ? `${b.periods.length} Freistunden` : 'Freistunde'} bis {b.end}</span></li>;
             const e = b.e;
             const live = current === b;
@@ -569,7 +606,7 @@ function TodayView({ profile, week, weeks, day, setDay, ctx, now, onOpen }) {
               <li key={i} className={`ag-item ${live ? 'live' : ''} ${past ? 'past' : ''}`}>
                 <span className="ag-time"><b>{b.start}</b><small>{b.end}</small></span>
                 <button className={`ag-card c-${colorOf(e)} k-${e.kind}`} onClick={() => onOpen(e)}>
-                  <span className="ag-top"><span className="ag-per">{e.kind === 'duty' ? 'Pause' : b.periods.length > 1 ? `${b.periods[0].n}.–${b.periods.at(-1).n}. Stunde` : `${b.periods[0].n}. Stunde`}</span>{e.kind !== 'lesson' && <span className={`c-tag ${KIND[e.kind].change ? '' : 'soft'}`}>{KIND[e.kind].label}</span>}</span>
+                  <span className="ag-top"><span className="ag-per">{e.kind === 'duty' ? b.periods[0].label : b.periods.length > 1 ? `${b.periods[0].n}.–${b.periods.at(-1).n}. Stunde` : `${b.periods[0].n}. Stunde`} · {dur(b.start, b.end)} Min.</span>{e.kind !== 'lesson' && <span className={`c-tag ${KIND[e.kind].change ? '' : 'soft'}`}>{KIND[e.kind].label}</span>}</span>
                   <strong>{e.subject}</strong>
                   <span className="ag-meta">{e.className && <span><Users size={14} />{e.className}</span>}{e.room && <span><MapPin size={14} />{e.room}</span>}</span>
                   {e.note && <span className="ag-note">{e.note}</span>}
@@ -615,7 +652,7 @@ function ChangesView({ week, prev, onOpen }) {
             if (!list.length) return null;
             return <div key={d} className="chg-day"><h3>{d}<small>{fmtShort(addDays(pd(week.start), i))}</small></h3>
               {list.map((e) => <button key={e.id} className={`chg-row k-${e.kind}`} onClick={() => onOpen(e)}>
-                <span className="chg-when">{e.period ? `${e.period}. Std.` : 'Pause'}<small>{e.start}</small></span>
+                <span className="chg-when">{e.period ? `${e.period}. Std.` : breakShort(week.periods[e.row]?.label || '')}<small>{e.start}–{e.end}</small></span>
                 <span className="chg-main"><span className={`c-tag ${KIND[e.kind].change ? '' : 'soft'}`}>{KIND[e.kind].label}</span><strong>{e.subject}{e.className ? ` · ${e.className}` : ''}</strong><small>{[e.room, e.note].filter(Boolean).join(' · ')}</small></span>
               </button>)}
             </div>;
@@ -771,17 +808,25 @@ function HeroArt() {
 }
 
 // ---------- Onboarding ----------
-function Onboarding({ onDemo, onPick, onDrop }) {
+function Onboarding({ profile, onDemo, onPick, onDrop }) {
+  const [over, setOver] = useState(false);
+  const named = profile?.name && !profile.anonymous;
   return (
     <section className="onboard">
       <div className="ob-text">
-        <h1>Aus dem PDF-Stundenplan wird dein Wochenplan.</h1>
-        <p>Die Schule verschickt Stundenpläne als PDF. Stundenatelier liest sie aus und zeigt jede Woche als übersichtliches Raster. Vertretungen, Ausfälle und Raumänderungen sind rot markiert, mit Tagesansicht und Vergleich zur Vorwoche.</p>
+        {named && <p className="greet">Willkommen, {profile.name}!</p>}
+        <h1>{named ? 'Füge jetzt deine Stundenplan-PDFs hinzu.' : 'Aus dem PDF-Stundenplan wird dein Wochenplan.'}</h1>
+        <p>Die Schule schickt deine Stundenpläne als PDF. Wähle alle auf einmal aus. Die App erkennt in jeder Datei die Kalenderwoche und ordnet sie automatisch richtig zu, mit allen Stunden, Pausen und Aufsichten.</p>
+        <ol className="ob-steps">
+          <li><b>„PDFs auswählen“ tippen</b><span>Auf dem iPhone öffnet sich die Dateien-App.</span></li>
+          <li><b>Alle PDFs markieren</b><span>Oben rechts auf „Auswählen“ tippen, alle Stundenplan-PDFs antippen, dann „Öffnen“.</span></li>
+          <li><b>Fertig</b><span>Jede Woche erscheint an ihrem Platz, die aktuelle Woche ist gleich geöffnet.</span></li>
+        </ol>
         <div className="ob-actions">
-          <button className="btn primary big" onClick={onDemo}><Sparkles size={18} />Beispielwochen laden</button>
-          <button className="btn ghost big" onClick={onPick}><Upload size={18} />Eigene PDF wählen</button>
+          <button className={`btn primary big ${over ? 'over' : ''}`} onClick={onPick} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onDrop(e.dataTransfer.files); }}><Upload size={18} />PDFs auswählen</button>
+          <button className="btn ghost big" onClick={onDemo}><Sparkles size={18} />Beispiel-PDFs verwenden</button>
         </div>
-        <p className="fine">Beispieldaten: drei fiktive Lehrer-Wochenpläne (KW 49–51).</p>
+        <p className="fine">Keine PDFs zur Hand? „Beispiel-PDFs verwenden“ lädt drei Beispielwochen (KW 49–51).</p>
       </div>
       <div className="ob-art" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onDrop(e.dataTransfer.files); }}>
         <HeroArt />
@@ -815,7 +860,7 @@ function EntrySheet({ sheet, week, onClose, onSave, onDelete, onPreview }) {
       <div className={`detail-hero c-${colorOf(e)} k-${e.kind}`}>
         <span className="c-tag soft">{KIND[e.kind].label}</span>
         <strong>{e.subject}</strong>
-        <span>{DAYS[e.day]}, {fmtShort(date)} · {p?.kind === 'lesson' ? `${p.n}. Stunde` : p?.label} · {e.start}–{e.end}</span>
+        <span>{DAYS[e.day]}, {fmtShort(date)} · {periodName(p)} · {e.start}–{e.end} Uhr ({dur(e.start, e.end)} Min.)</span>
       </div>
       <dl className="detail">
         {e.className && <><dt>Klasse / Kurs</dt><dd>{e.className}</dd></>}
@@ -880,17 +925,23 @@ function PdfPreview({ week, onClose }) {
 function ImportSheet({ jobs, onClose, onShow }) {
   const done = jobs.every((j) => j.state === 'ok' || j.state === 'error');
   const ok = jobs.filter((j) => j.state === 'ok').length;
+  const assigned = jobs.flatMap((j) => (j.found || []).map((f) => ({ ...f, file: j.name }))).sort((a, b) => a.key.localeCompare(b.key));
   return (
-    <Sheet title={done ? (ok ? 'Import abgeschlossen' : 'Import fehlgeschlagen') : 'PDFs werden gelesen …'} onClose={onClose}>
-      <ul className="jobs">
+    <Sheet title={done ? (assigned.length ? `${assigned.length} ${assigned.length === 1 ? 'Woche' : 'Wochen'} zugeordnet` : 'Import fehlgeschlagen') : `${jobs.length} PDF${jobs.length > 1 ? 's' : ''} werden gelesen …`} onClose={onClose}>
+      {done && assigned.length > 0 && (
+        <ol className="assigned">
+          {assigned.map((f) => <li key={f.key + f.file}><span className="as-kw">KW {f.week}</span><span className="as-main"><strong>{f.range}</strong><small>{f.lessons} Stunden · {f.duties} Aufsichten{f.changes ? ` · ${f.changes} Änderungen` : ''}</small></span><span className="as-file" title={f.file}><FileText size={14} />{f.file}</span></li>)}
+        </ol>
+      )}
+      <ul className={`jobs ${done && assigned.length ? 'compact' : ''}`}>
         {jobs.map((j, i) => (
           <li key={i} className={`job ${j.state}`}>
             <span className="job-icon">{j.state === 'ok' ? <Check size={16} /> : j.state === 'error' ? <AlertTriangle size={16} /> : <RefreshCw size={16} className={j.state === 'reading' ? 'spin' : ''} />}</span>
-            <div><strong>{j.name}</strong><small>{j.message || (j.state === 'reading' ? 'Text und Raster werden erkannt …' : 'Wartet …')}</small></div>
+            <div><strong>{j.name}</strong><small>{j.found ? `→ ${j.found.map((f) => `KW ${f.week}`).join(', ')} · ` : ''}{j.message || (j.state === 'reading' ? 'Text und Raster werden erkannt …' : 'Wartet …')}</small></div>
           </li>
         ))}
       </ul>
-      {done && <div className="sheet-actions">{ok > 0 ? <button className="btn primary" onClick={onShow}><CalendarDays size={16} />Wochenplan ansehen</button> : <button className="btn ghost" onClick={onClose}>Schließen</button>}</div>}
+      {done && <div className="sheet-actions">{ok > 0 ? <button className="btn primary" onClick={onShow}><CalendarDays size={16} />Zum Stundenplan</button> : <button className="btn ghost" onClick={onClose}>Schließen</button>}</div>}
     </Sheet>
   );
 }

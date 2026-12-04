@@ -1,5 +1,6 @@
 // Legt das Demo-Konto an (Benutzername/Passwort) und lädt die Beispielwochen samt PDFs hinein.
-// Aufruf: SUPABASE_SECRET_KEY=... node tools/seed-demo-account.mjs mazlum kop "Herr Kop" KOP
+// Aufruf: SUPABASE_SECRET_KEY=... node tools/seed-demo-account.mjs mazlum kop "Herr Kop" KOP [--leer]
+// --leer: Konto anlegen bzw. zurücksetzen, aber ohne Wochen (Nutzer importiert die PDFs selbst).
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -9,7 +10,8 @@ const cfg = fs.readFileSync(new URL('../src/config.js', import.meta.url), 'utf8'
 const URL_ = cfg.match(/SUPABASE_URL = '([^']+)'/)[1];
 const PUB = cfg.match(/SUPABASE_KEY = '([^']+)'/)[1];
 const SECRET = process.env.SUPABASE_SECRET_KEY;
-const [username = 'mazlum', pass = 'kop', display = 'Herr Kop', short = 'KOP'] = process.argv.slice(2);
+const empty = process.argv.includes('--leer');
+const [username = 'mazlum', pass = 'kop', display = 'Herr Kop', short = 'KOP'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!SECRET) throw new Error('SUPABASE_SECRET_KEY fehlt');
 const email = `${username.toLowerCase()}@example.com`;
 const password = `stundenatelier:${pass}`;
@@ -29,6 +31,12 @@ const { data: login, error: le } = await sb.auth.signInWithPassword({ email, pas
 if (le) throw le;
 const uid = login.user.id;
 await sb.from('stundenplan_weeks').delete().eq('user_id', uid);
+const { data: stored } = await sb.storage.from('stundenplan-pdfs').list(uid);
+if (stored?.length) await sb.storage.from('stundenplan-pdfs').remove(stored.map((f) => `${uid}/${f.name}`));
+if (empty) {
+  console.log(`Konto „${username}“ ist leer und bereit (Passwort „${pass}“).`);
+  process.exit(0);
+}
 const dir = new URL('../public/beispiele/', import.meta.url);
 for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.pdf')).sort()) {
   const bytes = new Uint8Array(fs.readFileSync(new URL(name, dir)));

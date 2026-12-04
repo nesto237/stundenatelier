@@ -1,6 +1,6 @@
 # Stundenatelier – Lehrer-Stundenplan aus PDFs
 
-**Live-Demo:** https://nesto237.github.io/stundenatelier/ · Demo-Zugang: Benutzername `mazlum`, Passwort `kop`
+**Live-Demo:** https://nesto237.github.io/stundenatelier/ · Demo-Zugang: Benutzername `mazlum`, Passwort `kop` (startet leer: einfach die drei Beispiel-PDFs aus `public/beispiele/` auf einmal auswählen)
 
 Viele Schulen verschicken Stundenpläne als PDF: jede Woche eine neue Datei mit Vertretungen, Ausfällen
 und Raumänderungen. Auf dem Handy sind diese PDFs kaum lesbar. Stundenatelier liest die PDFs im Browser aus
@@ -31,7 +31,7 @@ GitHub Actions → GitHub Pages.
 | `supabase/migrations/` | Tabelle `stundenplan_weeks`, Storage-Bucket, RLS-Regeln |
 | `tools/beispiel_pdfs.py` | erzeugt die drei fiktiven Beispiel-PDFs (KW 49–51) |
 | `tools/test-parser.mjs` | prüft den Parser an den Beispiel-PDFs (`npm test`) |
-| `tools/seed-demo-account.mjs` | legt ein Demo-Konto an und befüllt es |
+| `tools/seed-demo-account.mjs` | legt ein Demo-Konto an (mit `--leer` ohne Daten) oder befüllt es |
 
 ## Entwickeln
 ```bash
