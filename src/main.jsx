@@ -151,11 +151,14 @@ function App() {
     setSync({ state: 'syncing' });
     try {
       const bytes = w.pdfDirty ? await local.getPdf(w.key) : null;
-      const res = await cloud.push(w, bytes);
+      const owner = profileRef.current?.id;
+      const res = await cloud.push(w, bytes, owner);
+      if (profileRef.current?.id !== owner) return;
       const current = weeksRef.current.find((x) => x.key === w.key) || w;
       await replaceWeek({ ...current, ...res, pdfDirty: false });
       setSync({ state: 'ok', at: new Date() });
     } catch (e) {
+      if (e.message === 'Konto gewechselt') return;
       setSync({ state: 'offline', message: e.message });
     }
   }, [replaceWeek]);
@@ -165,7 +168,9 @@ function App() {
     if (!profileRef.current) { setSync({ state: 'offline', message: 'Ohne Verbindung gestartet' }); return; }
     setSync({ state: 'syncing' });
     try {
-      const remote = await cloud.pull();
+      const owner = profileRef.current.id;
+      const remote = await cloud.pull(owner);
+      if (profileRef.current?.id !== owner) return;
       const map = new Map(weeksRef.current.map((w) => [w.key, w]));
       // Schon einmal synchronisiert, aber nicht mehr in der Cloud → dort gelöscht, also auch lokal entfernen
       for (const l of [...map.values()]) {
@@ -184,10 +189,12 @@ function App() {
       setWeeks(merged);
       for (const l of map.values()) {
         const r = remote.find((x) => x.key === l.key);
+        if (profileRef.current?.id !== owner) return;
         if (!r || (l.updatedAt || '') > (r.updatedAt || '')) await pushWeek(l);
       }
       setSync({ state: 'ok', at: new Date() });
     } catch (e) {
+      if (e.message === 'Konto gewechselt') return;
       setSync({ state: 'offline', message: e.message });
     }
   }, [pushWeek]);

@@ -141,18 +141,20 @@ export const auth = {
 
 export const cloud = {
   enabled: !IS_ARTIFACT,
-  async pull() {
+  async pull(expectId) {
     const sb = await withTimeout(client());
     if (!sb) return null;
-    await uid(sb);
+    const me = await uid(sb);
+    if (expectId && me !== expectId) throw new Error('Konto gewechselt');
     const { data, error } = await withTimeout(sb.from('stundenplan_weeks').select('week_key,data,pdf_path,updated_at'));
     if (error) throw error;
     return data.map((r) => ({ ...r.data, key: r.week_key, pdfPath: r.pdf_path, syncedAt: r.updated_at }));
   },
-  async push(week, pdfBytes) {
+  async push(week, pdfBytes, expectId) {
     const sb = await withTimeout(client());
     if (!sb) return null;
     const id = await uid(sb);
+    if (expectId && id !== expectId) throw new Error('Konto gewechselt');
     let pdfPath = week.pdfPath || null;
     if (pdfBytes) {
       pdfPath = `${id}/${week.key}.pdf`;
