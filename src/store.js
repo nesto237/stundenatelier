@@ -126,6 +126,9 @@ export const auth = {
   },
   async guest() {
     const sb = await withTimeout(client());
+    // Vorhandenes Gastkonto weiterverwenden, damit die Gast-Daten erhalten bleiben
+    const { data: cur } = await sb.auth.getSession();
+    if (cur.session?.user?.is_anonymous) return toProfile(cur.session.user);
     const { data, error } = await withTimeout(sb.auth.signInAnonymously());
     if (error) throw error;
     return toProfile(data.user);

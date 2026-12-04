@@ -126,6 +126,7 @@ function App() {
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [installOpen, setInstallOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState('checking');
   const profileRef = useRef(null);
@@ -215,7 +216,8 @@ function App() {
       let prof = null;
       if (auth.enabled) {
         try { prof = await auth.current(); } catch { /* offline */ }
-        if (!prof && store.get('guest') !== 'yes') { setAuthState('login'); setReady(true); return; }
+        // Mit Konto bleibt man angemeldet; ohne Konto (Gast) startet die App immer mit der Anmeldung
+        if (!prof || prof.anonymous) { setAuthState('login'); setReady(true); return; }
       }
       await enter(prof);
     })();
@@ -304,20 +306,21 @@ function App() {
 
   async function login(user, pass) {
     const prof = await auth.signIn(user, pass);
-    store.set('guest', '');
     setTabState('woche'); history.replaceState(null, '', '#woche');
     await enter(prof);
   }
   async function guest() {
     let prof = null;
     try { prof = await auth.guest(); } catch { /* offline: nur lokal */ }
-    store.set('guest', 'yes');
     await enter(prof);
   }
   async function logout() {
+    setAccountOpen(false);
+    // Gast: Sitzung und Daten behalten, nur zurück zur Anmeldung
+    if (!profile || profile.anonymous) { setAuthState('login'); return; }
     await auth.signOut();
     await local.clear();
-    store.set('uid', ''); store.set('guest', '');
+    store.set('uid', '');
     weeksRef.current = [];
     setWeeks([]); setActiveKey(null); setProfile(null); profileRef.current = null;
     setAuthState('login');
@@ -379,13 +382,16 @@ function App() {
       <header className="top">
         <div className="top-inner">
           <div className="brand"><Logo /><div><strong>Stundenatelier</strong><small>{active?.school || 'Stundenplan aus PDFs'}</small></div></div>
-          <nav className="tabs-desktop" aria-label="Bereiche">
+          {weeks.length > 0 && <nav className="tabs-desktop" aria-label="Bereiche">
             {TABS.map(([id, label, Icon]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => (id === 'heute' ? openToday() : setTab(id))}><Icon size={17} />{label}{id === 'aenderungen' && active && changeCount(active) > 0 && <b className="dot-count">{changeCount(active)}</b>}</button>)}
-          </nav>
+          </nav>}
           <div className="top-actions">
             <SyncBadge sync={sync} onRetry={syncAll} />
-            {(profile?.short || teacher?.short) && <button className="avatar" title={profile?.name || teacher.name} onClick={() => setTab('dokumente')}>{profile?.short || teacher.short}</button>}
-            <button className="btn primary small" onClick={() => fileInput.current.click()}><Upload size={16} /><span>PDF</span></button>
+            {auth.enabled && (profile && !profile.anonymous
+              ? <button className="avatar" title={`${profile.name} – Konto`} aria-label="Konto" onClick={() => setAccountOpen(true)}>{profile.short || profile.name.slice(0, 2).toUpperCase()}</button>
+              : <button className="btn ghost small login-btn" onClick={logout}><LogIn size={16} /><span>Anmelden</span></button>)}
+            {!auth.enabled && teacher?.short && <span className="avatar" title={teacher.name}>{teacher.short}</span>}
+            {weeks.length > 0 && <button className="btn primary small" onClick={() => fileInput.current.click()}><Upload size={16} /><span>PDF</span></button>}
           </div>
         </div>
         {weeks.length > 0 && <WeekStrip weeks={weeks} active={active} ctx={ctx} onPick={(k) => { setActiveKey(k); setDay(0); }} />}
@@ -398,7 +404,7 @@ function App() {
           <div className="install-strip"><Smartphone size={18} /><span>Als App nutzen: <b>Teilen</b> → <b>Zum Home-Bildschirm</b></span><button onClick={() => setInstallOpen(true)}>Anleitung</button><button className="x" aria-label="Hinweis schließen" onClick={() => { store.set('install-hint', 'no'); setNow(new Date()); }}><X size={16} /></button></div>
         )}
         {!weeks.length ? (
-          <Onboarding profile={profile} onDemo={loadDemo} onPick={() => fileInput.current.click()} onDrop={pickFiles} />
+          <Onboarding profile={profile} onAccount={logout} onDemo={loadDemo} onPick={() => fileInput.current.click()} onDrop={pickFiles} />
         ) : (
           <>
             {tab === 'woche' && <WeekView profile={profile} week={active} prev={prevWeek} ctx={ctx} now={now} onOpen={(e) => setSheet({ weekKey: active.key, entry: e })} onAdd={(d, r) => setSheet({ weekKey: active.key, isNew: true, entry: newEntry(active, d, r) })} onIcs={() => exportIcs(active)} onPreview={() => setPreview(active)} />}
@@ -409,14 +415,15 @@ function App() {
         )}
       </main>
 
-      <nav className="tabs-mobile" aria-label="Bereiche">
+      {weeks.length > 0 && <nav className="tabs-mobile" aria-label="Bereiche">
         {TABS.map(([id, label, Icon]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => (id === 'heute' ? openToday() : setTab(id))}><span className="ti"><Icon size={21} />{id === 'aenderungen' && active && changeCount(active) > 0 && <b className="dot-count">{changeCount(active)}</b>}</span>{label}</button>)}
-      </nav>
+      </nav>}
 
       {sheet && <EntrySheet sheet={sheet} week={weeks.find((w) => w.key === sheet.weekKey)} onClose={() => setSheet(null)} onSave={saveEntry} onDelete={deleteEntry} onPreview={(w) => { setSheet(null); setPreview(w); }} />}
       {preview && <PdfPreview week={preview} onClose={() => setPreview(null)} />}
       {jobs && <ImportSheet jobs={jobs} onClose={() => setJobs(null)} onShow={() => { setJobs(null); setTab('woche'); }} />}
       {installOpen && <InstallSheet onClose={() => setInstallOpen(false)} />}
+      {accountOpen && <AccountSheet profile={profile} weeks={weeks} sync={sync} onClose={() => setAccountOpen(false)} onLogout={logout} />}
       {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
     </div>
   );
@@ -812,7 +819,7 @@ function HeroArt() {
 }
 
 // ---------- Onboarding ----------
-function Onboarding({ profile, onDemo, onPick, onDrop }) {
+function Onboarding({ profile, onAccount, onDemo, onPick, onDrop }) {
   const [over, setOver] = useState(false);
   const named = profile?.name && !profile.anonymous;
   return (
@@ -821,16 +828,23 @@ function Onboarding({ profile, onDemo, onPick, onDrop }) {
         {named && <p className="greet">Willkommen, {profile.name}!</p>}
         <h1>{named ? 'Füge jetzt deine Stundenplan-PDFs hinzu.' : 'Aus dem PDF-Stundenplan wird dein Wochenplan.'}</h1>
         <p>Die Schule schickt deine Stundenpläne als PDF. Wähle alle auf einmal aus. Die App erkennt in jeder Datei die Kalenderwoche und ordnet sie automatisch richtig zu, mit allen Stunden, Pausen und Aufsichten.</p>
-        <ol className="ob-steps">
-          <li><b>„PDFs auswählen“ tippen</b><span>Auf dem iPhone öffnet sich die Dateien-App.</span></li>
-          <li><b>Alle PDFs markieren</b><span>Oben rechts auf „Auswählen“ tippen, alle Stundenplan-PDFs antippen, dann „Öffnen“.</span></li>
-          <li><b>Fertig</b><span>Jede Woche erscheint an ihrem Platz, die aktuelle Woche ist gleich geöffnet.</span></li>
-        </ol>
         <div className="ob-actions">
           <button className={`btn primary big ${over ? 'over' : ''}`} onClick={onPick} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onDrop(e.dataTransfer.files); }}><Upload size={18} />PDFs auswählen</button>
           <button className="btn ghost big" onClick={onDemo}><Sparkles size={18} />Beispiel-PDFs verwenden</button>
         </div>
         <p className="fine">Keine PDFs zur Hand? „Beispiel-PDFs verwenden“ lädt drei Beispielwochen (KW 49–51).</p>
+        <ol className="ob-steps">
+          <li><b>„PDFs auswählen“ tippen</b><span>Auf dem iPhone öffnet sich die Dateien-App.</span></li>
+          <li><b>Alle PDFs markieren</b><span>Oben rechts auf „Auswählen“ tippen, alle Stundenplan-PDFs antippen, dann „Öffnen“.</span></li>
+          <li><b>Fertig</b><span>Jede Woche erscheint an ihrem Platz, die aktuelle Woche ist gleich geöffnet.</span></li>
+        </ol>
+        {auth.enabled && (
+          <div className="ob-account">
+            {named
+              ? <><span className="avatar">{profile.short || 'Du'}</span><span>Angemeldet als <b>{profile.name}</b> ({profile.username})</span><button className="link-btn" onClick={onAccount}>Abmelden</button></>
+              : <><LogIn size={18} /><span>Du testest ohne Konto.</span><button className="link-btn" onClick={onAccount}>Mit Konto anmelden</button></>}
+          </div>
+        )}
       </div>
       <div className="ob-art" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onDrop(e.dataTransfer.files); }}>
         <HeroArt />
@@ -946,6 +960,25 @@ function ImportSheet({ jobs, onClose, onShow }) {
         ))}
       </ul>
       {done && <div className="sheet-actions">{ok > 0 ? <button className="btn primary" onClick={onShow}><CalendarDays size={16} />Zum Stundenplan</button> : <button className="btn ghost" onClick={onClose}>Schließen</button>}</div>}
+    </Sheet>
+  );
+}
+
+function AccountSheet({ profile, weeks, sync, onClose, onLogout }) {
+  return (
+    <Sheet title="Dein Konto" onClose={onClose}>
+      <div className="account">
+        <span className="avatar big">{profile.short}</span>
+        <div><strong>{profile.name}</strong><small>Benutzername: {profile.username}</small></div>
+      </div>
+      <dl className="detail">
+        <dt>Wochen</dt><dd>{weeks.length ? `${weeks.length} importiert (KW ${weeks.map((w) => w.week).join(', ')})` : 'noch keine'}</dd>
+        <dt>Speicherung</dt><dd>{sync.state === 'ok' ? 'Online gesichert' : sync.state === 'syncing' ? 'Wird gesichert …' : 'Gerade nur lokal'}</dd>
+      </dl>
+      <div className="sheet-actions">
+        <button className="btn ghost" onClick={onClose}>Schließen</button>
+        <button className="btn primary" onClick={onLogout}><LogOut size={16} />Abmelden</button>
+      </div>
     </Sheet>
   );
 }

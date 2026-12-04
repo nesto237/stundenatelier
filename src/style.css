@@ -435,3 +435,16 @@ button.avatar{cursor:pointer}
 .tt-cell.entry.break .s-long{overflow-wrap:normal;white-space:nowrap}
 .day-span{display:block}
 .day-span svg{vertical-align:-3px;margin-right:6px}
+.ob-account{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;padding:12px 14px;border-radius:14px;background:var(--bg2);font-size:15px}
+.ob-account .link-btn{margin-left:auto;min-height:36px}
+.ob-account .avatar{width:32px;height:32px;font-size:11px}
+.login-btn{white-space:nowrap}
+@media(max-width:899px){.login-btn span{display:inline}}
+@media(max-width:720px){
+ .onboard .ob-art{display:none}
+ .ob-text h1{font-size:32px}
+ .ob-text>p:first-of-type{margin-top:12px}
+ .ob-actions{flex-direction:column;margin-top:20px}
+ .ob-actions .btn{width:100%}
+ .ob-steps{margin-top:24px}
+}
